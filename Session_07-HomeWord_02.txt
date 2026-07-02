@@ -1,0 +1,73 @@
+SESSION 07 - HOMEWORK 02
+API CAP NHAT TRANG THAI GIAO HANG - LOI DUNG "MAGIC NUMBER" VA LOT LUONG XU LY LOI
+
+
+1. BANG TEST CASE PHAT HIEN LOI
+
+(Da chay thuc te doan code Legacy qua TestClient de lay dung ket qua hien tai)
+
+STT 1
+Du lieu/Endpoint gui len: PUT /orders/999/status voi status="SHIPPING"
+Ket qua hien tai (Ma HTTP + Body):
+  200 OK
+  {"statusCode": 200, "message": "Cap nhat thanh cong", "data": null}
+Ket qua dung mong muon:
+  404 Not Found
+  {"detail": "Khong tim thay don hang co ID 999"}
+Loi phat hien:
+  Lot luong xu ly loi (Error Flow Leak). Khi khong tim thay order, code chi "print("Order not
+  found!")" ra console (client khong nhin thay gi) roi VAN TIEP TUC chay xuong duoi ma khong
+  "return"/"raise" de dung lai. Ket qua la ham di het xuong dong cuoi cung va tra ve "statusCode":
+  200 kem "message": "Cap nhat thanh cong" du order la None - day la mot Fake Success Response
+  cuc ky nguy hiem, khien Frontend tuong rang thao tac da thanh cong trong khi thuc te khong co
+  gi duoc cap nhat ca.
+
+STT 2
+Du lieu/Endpoint gui len: PUT /orders/1/status voi status="TRONG_SANG"
+Ket qua hien tai (Ma HTTP + Body):
+  200 OK
+  {"error": "Trang thai khong hop le"}
+Ket qua dung mong muon:
+  400 Bad Request
+  {"detail": "Trang thai khong hop le"}
+Loi phat hien:
+  Loi dung "Magic Number"/Magic Dict thay vi HTTPException chuan. Doan kiem tra
+  "data.status not in ["PENDING", "SHIPPING", "DELIVERED"]" dung "return {"error": ...}" thay vi
+  "raise HTTPException(status_code=400, ...)". Ve mat logic thi du lieu KHONG bi ghi de sai (vi
+  ham return som), nhung ve mat HTTP thi client van nhan ma 200 OK cho mot request that bai -
+  vi pham nghiem trong chuan RESTful va pha vo tinh dong nhat cua cau truc phan hoi loi trong
+  toan he thong (khong the phan biet duoc day la loi hay thanh cong chi bang status code).
+
+
+2. NGUYEN NHAN GOC RE
+
+- Dung "if not order: print(...)" thay vi "if not order: raise HTTPException(404, ...)" -> luong
+  xu ly khong dung lai dung luc, di tiep xuong logic ben duoi va tao ra ket qua "ao".
+- Danh sach trang thai hop le ["PENDING", "SHIPPING", "DELIVERED"] bi hardcode lap lai nhieu lan
+  duoi dang chuoi tu do (Magic String/Magic Number kieu chuoi), khong co Enum hay hang so tap
+  trung, de gay loi go sai hoac quen dong bo khi sua doi sau nay.
+- Dung "return {"error": ...}" thay vi "raise HTTPException" khi phat hien du lieu sai -> khong
+  tuan thu tu duy "Dung thi return - Sai thi raise", khien moi truong hop (thanh cong lan that
+  bai) deu tra ve HTTP 200, client phai tu doc noi dung body de biet duoc ket qua that su.
+
+
+3. HUONG SUA (da trien khai trong file main.py di kem)
+
+- Dinh nghia hang so tap trung VALID_STATUSES = ["PENDING", "SHIPPING", "DELIVERED"] o dau file,
+  thay vi lap lai chuoi Magic String nay ngay trong dieu kien if. Moi noi can kiem tra trang thai
+  hop le deu tham chieu ve DUNG MOT hang so nay.
+- Kiem tra order_id TRUOC TIEN: neu khong tim thay order, "raise HTTPException(status_code=404,
+  detail=...)" va dung ngay lap tuc, khong con di tiep xuong duoi nhu ban Legacy.
+- Sau khi chac chan order ton tai, moi kiem tra status co nam trong VALID_STATUSES hay khong:
+  neu khong hop le thi "raise HTTPException(status_code=400, detail=...)".
+- Chi khi qua het ca hai buoc kiem tra tren (dung thi return) moi cap nhat order["status"] va
+  tra ve 200 OK.
+
+
+4. KET QUA SAU KHI SUA (da kiem thu qua TestClient)
+
+PUT /orders/999/status voi status="SHIPPING":
+  404 {"detail": "Khong tim thay don hang co ID 999"}
+
+PUT /orders/1/status voi status="TRONG_SANG":
+  400 {"detail": "Trang thai khong hop le"}
